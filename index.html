@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Merry Christmas</title>
+<meta name="claude:search" content="A slowly rotating 3D Christmas tree made of thousands of glowing golden particles with red lights, a spinning star on top, a Merry Christmas title and falling snow. Gift boxes sit at the base; click one to open a Christmas wish.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+:root{--bg1:#000;--bg2:#0a1630;--card:#fbf3e0;--ink:#3a2a1c;--gold:#ffd700;--red:#b8283a;box-sizing:border-box}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg1:#000;--bg2:#0a1630}}
+:root[data-theme="dark"]{--bg1:#000;--bg2:#0a1630}
+html,body{height:100%;margin:0}
+body{background:radial-gradient(ellipse at 50% 60%,var(--bg2),var(--bg1) 70%);overflow:hidden;font-family:'Segoe UI',sans-serif}
+#cv{position:fixed;inset:0;width:100%;height:100%;display:block}
+.badge{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(8px + env(safe-area-inset-bottom,0px));background:rgba(0,0,0,.7);border:2px solid var(--gold);color:var(--gold);padding:9px 22px;border-radius:50px;font-size:15px;font-weight:700;letter-spacing:1px;white-space:nowrap;box-shadow:0 0 20px rgba(255,215,0,.45);text-shadow:0 0 10px var(--gold);pointer-events:none}
+#ov{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.6);padding:20px;z-index:5}
+#ov.on{display:flex}
+.card{max-width:380px;width:100%;background:var(--card);color:var(--ink);border:3px double #c9962b;border-radius:6px;padding:28px 26px 22px;text-align:center;font-family:Georgia,serif;box-shadow:0 12px 40px rgba(0,0,0,.6);animation:pop .35s cubic-bezier(.3,1.4,.5,1)}
+@keyframes pop{from{transform:scale(.7);opacity:0}}
+.em{font-size:44px;line-height:1}
+.card h2{margin:10px 0 8px;font-size:24px;font-weight:400;color:var(--red);font-style:italic}
+.card p{margin:0 0 18px;font-size:18px;line-height:1.55}
+.card button{font:inherit;font-size:16px;background:var(--red);color:#fff;border:0;border-radius:4px;padding:9px 24px;cursor:pointer}
+.card button:focus-visible{outline:2px solid #c9962b;outline-offset:2px}
+@media (prefers-reduced-motion: reduce){.card{animation:none}}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div class="badge">🎁 Click a gift box to open a wish</div>
+<div id="ov" role="dialog" aria-modal="true" aria-labelledby="wt"><div class="card"><div class="em" id="we"></div><h2 id="wt"></h2><p id="wp"></p><button id="wc">Close</button></div></div>
+<script>
+(function(){
+var reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+var CFG={gold:2400,red:320,gift:160,H:70,BR:35};
+function tex(type){
+  var c=document.createElement('canvas');c.width=c.height=128;var x=c.getContext('2d'),g;
+  if(type==='gold'){g=x.createRadialGradient(64,64,0,64,64,40);g.addColorStop(0,'#fff');g.addColorStop(.2,'#ffffe0');g.addColorStop(.5,'#ffd700');g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.fillRect(0,0,128,128)}
+  else if(type==='red'){g=x.createRadialGradient(64,64,0,64,64,50);g.addColorStop(0,'#ffaaaa');g.addColorStop(.3,'#f00');g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.fillRect(0,0,128,128)}
+  else if(type==='snow'){g=x.createRadialGradient(64,64,0,64,64,60);g.addColorStop(0,'#fff');g.addColorStop(.5,'rgba(255,255,255,.8)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,128,128)}
+  else{x.fillStyle='#d32f2f';x.fillRect(20,20,88,88);x.fillStyle='#ffd700';x.fillRect(54,20,20,88);x.fillRect(20,54,88,20);x.strokeStyle='rgba(0,0,0,.3)';x.lineWidth=2;x.strokeRect(20,20,88,88)}
+  return new THREE.CanvasTexture(c);
+}
+var cv=document.getElementById('cv');
+var renderer=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setClearColor(0,0);
+var scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(60,1,.1,1000);
+camera.position.set(0,8,100);
+scene.add(new THREE.AmbientLight(0xffffff,.75));
+var dl=new THREE.DirectionalLight(0xffffff,.8);dl.position.set(30,50,60);scene.add(dl);
+var tree=new THREE.Group();scene.add(tree);
+function particles(type,count,size,surface,additive){
+  var p=[];
+  for(var i=0;i<count;i++){
+    var h=Math.random()*CFG.H,y=h-CFG.H/2,rr=surface?0.9+Math.random()*0.1:Math.sqrt(Math.random());
+    var r=(1-h/CFG.H)*CFG.BR*rr,a=Math.random()*6.283;
+    p.push(r*Math.cos(a),y,r*Math.sin(a));
+  }
+  var g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));
+  var m=new THREE.PointsMaterial({size:size,map:tex(type),transparent:true,blending:additive?THREE.AdditiveBlending:THREE.NormalBlending,depthWrite:false});
+  var pts=new THREE.Points(g,m);tree.add(pts);return pts;
+}
+var gold=particles('gold',CFG.gold,2.0,false,true);
+var red=particles('red',CFG.red,3.5,true,true);
+particles('gift',CFG.gift,3.0,true,false);
+// title + star
+var tc=document.createElement('canvas');tc.width=1024;tc.height=256;var tx=tc.getContext('2d');
+tx.font='bold italic 90px "Times New Roman",serif';tx.fillStyle='#FFD700';tx.textAlign='center';tx.shadowColor='#f00';tx.shadowBlur=40;tx.fillText('MERRY CHRISTMAS',512,130);
+var title=new THREE.Mesh(new THREE.PlaneGeometry(60,15),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(tc),transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}));
+title.position.set(0,52,0);scene.add(title);
+var sc=document.createElement('canvas');sc.width=sc.height=128;var sx=sc.getContext('2d');
+sx.fillStyle='#ffff00';sx.shadowColor='#fff';sx.shadowBlur=20;sx.beginPath();
+for(var i=0;i<5;i++){sx.lineTo(64+Math.cos((18+i*72)/180*Math.PI)*50,64-Math.sin((18+i*72)/180*Math.PI)*50);sx.lineTo(64+Math.cos((54+i*72)/180*Math.PI)*20,64-Math.sin((54+i*72)/180*Math.PI)*20)}
+sx.closePath();sx.fill();
+var star=new THREE.Mesh(new THREE.PlaneGeometry(12,12),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(sc),transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}));
+star.position.set(0,CFG.H/2+2,0);scene.add(star);
+// snow
+var SN=1400,sp=new Float32Array(SN*3),sv=new Float32Array(SN);
+for(var s=0;s<SN;s++){sp[s*3]=(Math.random()-.5)*190;sp[s*3+1]=(Math.random()-.5)*150;sp[s*3+2]=(Math.random()-.5)*120;sv[s]=.06+Math.random()*.18}
+var sg=new THREE.BufferGeometry();sg.setAttribute('position',new THREE.BufferAttribute(sp,3));
+scene.add(new THREE.Points(sg,new THREE.PointsMaterial({size:1.6,map:tex('snow'),transparent:true,depthWrite:false,opacity:.9})));
+// gifts
+var wishes=[
+['🕊️','Peace','Wishing you a peaceful, warm Christmas surrounded by the people you love.'],
+['🌿','Health','May you stay healthy, sleep well and wake up each day full of fresh energy.'],
+['😊','Joy','May every day bring you one small thing that makes you smile.'],
+['💖','Love','May your heart always be loved, and always big enough to love others.'],
+['🌟','Success','May all your plans bloom and bear fruit in the new year.'],
+['🍀','Good Luck','Wishing you plenty of luck, great opportunities and kind people along the way.'],
+['🎄','Merry Christmas','Wishing you a joyful holiday and a New Year full of happiness!']];
+var gcol=[[0xd32f2f,0xffd700],[0x2a7fd1,0xffffff],[0xe0a81c,0xd32f2f],[0x2f9e5e,0xffe9a8],[0x8e44c4,0xffd700],[0xe86fa8,0xffffff],[0x1e9fa8,0xffffff]];
+var gsz=[8,6.5,9,7.5,9.5,6,7];
+var gifts=[],glowTex=tex('gold');
+function mat(c){return new THREE.MeshLambertMaterial({color:c,emissive:c,emissiveIntensity:.22})}
+wishes.forEach(function(w,i){
+  var s=gsz[i],g=new THREE.Group(),bm=mat(gcol[i][0]),rm=mat(gcol[i][1]);
+  var body=new THREE.Mesh(new THREE.BoxGeometry(s,s*.72,s),bm);body.position.y=s*.36;g.add(body);
+  var v1=new THREE.Mesh(new THREE.BoxGeometry(s*.18,s*.73,s*1.02),rm);v1.position.y=s*.36;g.add(v1);
+  var v2=new THREE.Mesh(new THREE.BoxGeometry(s*1.02,s*.73,s*.18),rm);v2.position.y=s*.36;g.add(v2);
+  var lid=new THREE.Group();lid.position.y=s*.72;g.add(lid);
+  var lb=new THREE.Mesh(new THREE.BoxGeometry(s*1.08,s*.26,s*1.08),bm);lb.position.y=s*.13;lid.add(lb);
+  var l1=new THREE.Mesh(new THREE.BoxGeometry(s*.18,s*.27,s*1.1),rm);l1.position.y=s*.13;lid.add(l1);
+  var l2=new THREE.Mesh(new THREE.BoxGeometry(s*1.1,s*.27,s*.18),rm);l2.position.y=s*.13;lid.add(l2);
+  [-1,1].forEach(function(d){var b=new THREE.Mesh(new THREE.SphereGeometry(s*.15,12,8),rm);b.scale.set(1.5,.7,.7);b.position.set(d*s*.15,s*.3,0);b.rotation.z=-d*.5;lid.add(b)});
+  var glow=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,blending:THREE.AdditiveBlending,transparent:true,opacity:0,depthWrite:false}));
+  glow.scale.set(s*2.6,s*2.6,1);glow.position.y=s*.8;g.add(glow);
+  var a=i/7*Math.PI*2+.3,r=30+(i%3)*4;
+  g.position.set(Math.cos(a)*r,-CFG.H/2-.5,Math.sin(a)*r);g.rotation.y=Math.random()*6;
+  g.userData={idx:i,s:s,lid:lid,glow:glow,open:false};
+  tree.add(g);gifts.push(g);
+});
+// interaction
+var ray=new THREE.Raycaster(),mp=new THREE.Vector2(),ov=document.getElementById('ov');
+function pick(e){
+  var r=cv.getBoundingClientRect();mp.set((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height)*2+1);
+  ray.setFromCamera(mp,camera);scene.updateMatrixWorld(true);
+  var h=ray.intersectObjects(gifts,true);if(!h.length)return null;
+  var o=h[0].object;while(o&&!o.userData.lid)o=o.parent;return o;
+}
+cv.addEventListener('pointermove',function(e){cv.style.cursor=pick(e)?'pointer':'default'});
+cv.addEventListener('click',function(e){
+  var g=pick(e);if(!g)return;g.userData.open=true;var w=wishes[g.userData.idx];
+  document.getElementById('we').textContent=w[0];document.getElementById('wt').textContent=w[1];document.getElementById('wp').textContent=w[2];
+  ov.classList.add('on');document.getElementById('wc').focus();
+});
+function close(){ov.classList.remove('on')}
+document.getElementById('wc').addEventListener('click',close);
+ov.addEventListener('click',function(e){if(e.target===ov)close()});
+addEventListener('keydown',function(e){if(e.key==='Escape')close()});
+function resize(){
+  var w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;
+  camera.position.z=Math.max(100,88/camera.aspect);camera.updateProjectionMatrix();
+}
+addEventListener('resize',resize);resize();
+function loop(){
+  requestAnimationFrame(loop);
+  var t=Date.now()*.001;
+  if(!reduce){
+    tree.rotation.y+=.003;star.rotation.z-=.02;
+    red.material.opacity=.65+.35*Math.sin(t*3);
+    gold.material.size=2+.25*Math.sin(t*2);
+    var p=sg.attributes.position.array;
+    for(var i=0;i<SN;i++){p[i*3+1]-=sv[i];p[i*3]+=Math.sin(t+i)*.02;if(p[i*3+1]<-75)p[i*3+1]=75}
+    sg.attributes.position.needsUpdate=true;
+  }
+  gifts.forEach(function(g){var d=g.userData,o=d.open;
+    d.lid.position.y+=((o?d.s*1.5:d.s*.72)-d.lid.position.y)*.12;
+    d.lid.position.x+=((o?d.s*.6:0)-d.lid.position.x)*.12;
+    d.lid.rotation.z+=((o?-.6:0)-d.lid.rotation.z)*.12;
+    d.glow.material.opacity+=((o?.9:0)-d.glow.material.opacity)*.1;
+  });
+  renderer.render(scene,camera);
+}
+loop();
+})();
+</script>
+</body>
+</html>
